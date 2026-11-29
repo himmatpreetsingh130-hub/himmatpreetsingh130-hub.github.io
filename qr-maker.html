@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Numbered QR maker</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+<style>
+:root{--bg:#f6f7fb;--ink:#14213d;--mut:#5b6478;--line:#d9dde8;--acc:#1a56db;--card:#fff}
+@media (prefers-color-scheme:dark){:root{--bg:#10131a;--ink:#eef1f8;--mut:#9aa3b8;--line:#2a3040;--acc:#6ea0ff;--card:#181c26}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,sans-serif;padding:16px}
+h1{font-size:1.3rem;margin:0 0 4px}
+p.sub{margin:0 0 16px;color:var(--mut);font-size:.92rem}
+.ctl{display:grid;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:16px}
+label{display:grid;gap:4px;font-size:.88rem;color:var(--mut)}
+input,select{font:inherit;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);width:100%}
+.row{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
+.btns{display:flex;gap:10px;flex-wrap:wrap}
+button{font:inherit;font-weight:600;padding:11px 16px;border:0;border-radius:8px;background:var(--acc);color:#fff;cursor:pointer}
+button.alt{background:transparent;color:var(--acc);border:1px solid var(--acc)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:12px}
+.cell{background:#fff;color:#000;border:1px solid var(--line);border-radius:10px;padding:10px;text-align:center}
+.cell canvas{width:var(--qr,2.5cm);height:var(--qr,2.5cm);max-width:100%;image-rendering:pixelated;cursor:pointer}
+.cell b{display:block;margin-top:4px;font-size:1rem}
+.cell small{display:block;color:#555;font-size:.7rem;word-break:break-all}
+.hint{font-size:.85rem;color:var(--mut);margin:0 0 12px}
+#err{color:#c0392b;font-weight:600}
+#upRow{display:none}
+.sw{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.sw button{width:34px;height:34px;padding:0;border-radius:50%;border:2px solid var(--line)}
+.sw button.on{outline:3px solid var(--acc);outline-offset:2px}
+.sw input[type=color]{width:44px;height:36px;padding:2px;cursor:pointer}
+.lbl{font-size:.88rem;color:var(--mut);margin:0 0 6px}
+#warn{color:#b45309;font-size:.85rem}
+@media print{
+  body{background:#fff;padding:0}
+  h1,.sub,.ctl,.hint{display:none}
+  #grid{grid-template-columns:repeat(4,1fr);gap:8px}
+  .cell{border:1px dashed #999;break-inside:avoid}
+  .cell small{display:none}
+}
+</style>
+</head>
+<body>
+<h1>Numbered QR maker</h1>
+<p class="sub">Each QR opens your redirect page with a card number. You can put a logo in the middle.</p>
+
+<div class="ctl">
+  <label>Redirect page link
+    <input id="base" value="https://himmatpreetsingh130-hub.github.io/" inputmode="url">
+  </label>
+  <div class="row">
+    <label>Start no.<input id="start" type="number" min="1" value="1"></label>
+    <label>How many<input id="count" type="number" min="1" max="60" value="8"></label>
+    <label>QR size (cm)<input id="size" type="number" min="1.5" max="6" step="0.5" value="2.5"></label>
+  </div>
+  <label>Logo in the middle
+    <select id="logo">
+      <option value="none">No logo</option>
+      <option value="google">Google G</option>
+      <option value="instagram">Instagram</option>
+      <option value="upload">My own image</option>
+    </select>
+  </label>
+  <label id="upRow">Choose logo image (PNG or JPG)
+    <input id="file" type="file" accept="image/*">
+  </label>
+  <div id="lcBox" style="display:none">
+    <div class="lbl">Logo colour</div>
+    <div class="sw" id="lcsw"></div>
+  </div>
+  <div>
+    <div class="lbl">QR dot colour</div>
+    <div class="sw" id="fgsw"></div>
+  </div>
+  <div>
+    <div class="lbl">Background colour</div>
+    <div class="sw" id="bgsw"></div>
+  </div>
+  <div class="btns">
+    <button id="go">Make QR codes</button>
+    <button class="alt" id="reset">Reset colours</button>
+    <button class="alt" id="print">Print sheet</button>
+  </div>
+  <div id="err"></div>
+  <div id="warn"></div>
+</div>
+
+<p class="hint">Tap any QR to save it as a PNG. Always scan each one with another phone before printing. With a logo, keep the QR at least 2.5 cm. To recolour your own image, use a PNG with a transparent background.</p>
+<div id="grid"></div>
+
+<script>
+const $ = id => document.getElementById(id);
+const pad = n => String(n).padStart(3, "0");
+let uploaded = null;
+const DEF_FG = "#000000", DEF_BG = "#ffffff";
+let fg = DEF_FG, bg = DEF_BG, logoCol = null;
+const FGS = [["Black","#000000"],["Navy","#0b1f3a"],["Blue","#1a56db"],["Green","#0b5d3b"],["Maroon","#7a1f2b"],["Purple","#4b1d6b"],["Brown","#4a2c17"],["Dark gold","#7a5c00"]];
+const BGS = [["White","#ffffff"],["Cream","#fff8e7"],["Light gold","#f8ebc0"],["Light grey","#eeeeee"],["Light blue","#e3efff"],["Light green","#e4f4e8"],["Light pink","#fde8ee"],["Light yellow","#fff6b0"]];
+
+function lum(hex){
+  const v = [1, 3, 5].map(i => parseInt(hex.substr(i, 2), 16) / 255)
+    .map(c => c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4));
+  return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2];
+}
+
+function buildSwatches(boxId, list, kind){
+  const box = $(boxId);
+  box.innerHTML = "";
+  list.forEach(([name, hex]) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.style.background = hex;
+    b.title = name;
+    b.setAttribute("aria-label", name);
+    b.dataset.hex = hex;
+    b.onclick = () => { setColor(kind, hex); make(); };
+    box.append(b);
+  });
+  const inp = document.createElement("input");
+  inp.type = "color";
+  inp.id = kind + "c";
+  inp.title = "Pick any colour";
+  inp.oninput = () => { setColor(kind, inp.value, true); make(); };
+  box.append(inp);
+}
+
+const LCS = [["Black","#000000"],["Navy","#0b1f3a"],["Blue","#1a56db"],["Red","#d93025"],["Green","#0b8043"],["Purple","#6a1b9a"],["Orange","#e8710a"],["Gold","#b8860b"]];
+
+function buildLogoSwatches(){
+  const box = $("lcsw");
+  box.innerHTML = "";
+  const o = document.createElement("button");
+  o.type = "button";
+  o.title = "Original colours";
+  o.setAttribute("aria-label", "Original colours");
+  o.dataset.hex = "orig";
+  o.style.background = "conic-gradient(#ea4335,#fbbc05,#34a853,#4285f4,#ea4335)";
+  o.onclick = () => { setLogoCol(null); make(); };
+  box.append(o);
+  LCS.forEach(([name, hex]) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.style.background = hex;
+    b.title = name;
+    b.setAttribute("aria-label", name);
+    b.dataset.hex = hex;
+    b.onclick = () => { setLogoCol(hex); make(); };
+    box.append(b);
+  });
+  const inp = document.createElement("input");
+  inp.type = "color";
+  inp.id = "lcc";
+  inp.title = "Pick any colour";
+  inp.oninput = () => { setLogoCol(inp.value); make(); };
+  box.append(inp);
+}
+
+function setLogoCol(hex){
+  logoCol = hex;
+  if (hex) $("lcc").value = hex;
+  document.querySelectorAll("#lcsw button").forEach(b =>
+    b.classList.toggle("on", hex ? b.dataset.hex.toLowerCase() === hex.toLowerCase() : b.dataset.hex === "orig"));
+}
+
+function setColor(kind, hex){
+  if (kind === "fg") fg = hex; else bg = hex;
+  const cur = kind === "fg" ? fg : bg;
+  $(kind + "c").value = cur;
+  document.querySelectorAll("#" + kind + "sw button").forEach(b =>
+    b.classList.toggle("on", b.dataset.hex.toLowerCase() === cur.toLowerCase()));
+}
+
+function rr(x, l, t, w, h, r){
+  x.beginPath();
+  x.moveTo(l + r, t);
+  x.arcTo(l + w, t, l + w, t + h, r);
+  x.arcTo(l + w, t + h, l, t + h, r);
+  x.arcTo(l, t + h, l, t, r);
+  x.arcTo(l, t, l + w, t, r);
+  x.closePath();
+}
+
+function googleG(x, cx, cy, s, col){
+  const r = s * 0.36, w = s * 0.2;
+  x.lineWidth = w; x.lineCap = "butt";
+  const arc = (c, a, b) => {
+    x.strokeStyle = col || c; x.beginPath();
+    x.arc(cx, cy, r, a * Math.PI / 180, b * Math.PI / 180); x.stroke();
+  };
+  arc("#EA4335", 222, 318);
+  arc("#FBBC05", 132, 222);
+  arc("#34A853", 48, 132);
+  arc("#4285F4", 0, 48);
+  x.fillStyle = col || "#4285F4";
+  x.fillRect(cx, cy - w / 2, r + w / 2, w);
+}
+
+function insta(x, cx, cy, s, col){
+  const l = cx - s / 2, t = cy - s / 2;
+  const g = x.createLinearGradient(l, t + s, l + s, t);
+  g.addColorStop(0, "#FEDA75"); g.addColorStop(.35, "#FA7E1E");
+  g.addColorStop(.6, "#D62976"); g.addColorStop(1, "#4F5BD5");
+  const ink = col && lum(col) > 0.6 ? fg : "#fff";
+  x.fillStyle = col || g; rr(x, l, t, s, s, s * 0.28); x.fill();
+  x.strokeStyle = ink; x.lineWidth = s * 0.08;
+  rr(x, l + s * 0.17, t + s * 0.17, s * 0.66, s * 0.66, s * 0.2); x.stroke();
+  x.beginPath(); x.arc(cx, cy, s * 0.16, 0, 7); x.stroke();
+  x.fillStyle = ink; x.beginPath(); x.arc(l + s * 0.7, t + s * 0.3, s * 0.05, 0, 7); x.fill();
+}
+
+function drawLogo(x, size, type){
+  const plate = size * 0.24, cx = size / 2, cy = size / 2;
+  const light = logoCol && lum(logoCol) > 0.6;
+  x.fillStyle = light ? fg : "#fff";
+  rr(x, cx - plate / 2, cy - plate / 2, plate, plate, plate * 0.18); x.fill();
+  const s = plate * 0.72;
+  if (type === "google") googleG(x, cx, cy, s, logoCol);
+  else if (type === "instagram") insta(x, cx, cy, s, logoCol);
+  else if (type === "upload" && uploaded){
+    let img = uploaded;
+    if (logoCol){
+      const o = document.createElement("canvas");
+      o.width = uploaded.width; o.height = uploaded.height;
+      const ox = o.getContext("2d");
+      ox.drawImage(uploaded, 0, 0);
+      ox.globalCompositeOperation = "source-in";
+      ox.fillStyle = logoCol;
+      ox.fillRect(0, 0, o.width, o.height);
+      img = o;
+    }
+    const k = Math.min(s / img.width, s / img.height);
+    const w = img.width * k, h = img.height * k;
+    x.drawImage(img, cx - w / 2, cy - h / 2, w, h);
+  }
+}
+
+function draw(text, logo){
+  const qr = qrcode(0, logo === "none" ? "M" : "H");
+  qr.addData(text);
+  qr.make();
+  const n = qr.getModuleCount(), cell = 10, margin = 4;
+  const size = (n + margin * 2) * cell;
+  const c = document.createElement("canvas");
+  c.width = c.height = size;
+  const x = c.getContext("2d");
+  x.fillStyle = bg; x.fillRect(0, 0, size, size);
+  x.fillStyle = fg;
+  for (let r = 0; r < n; r++)
+    for (let k = 0; k < n; k++)
+      if (qr.isDark(r, k)) x.fillRect((k + margin) * cell, (r + margin) * cell, cell, cell);
+  if (logo !== "none") drawLogo(x, size, logo);
+  return c;
+}
+
+function make(){
+  $("err").textContent = "";
+  if (typeof qrcode === "undefined"){
+    $("err").textContent = "QR library did not load. Check your internet and reload.";
+    return;
+  }
+  let base = $("base").value.trim();
+  if (!/^https?:\/\//.test(base)){ $("err").textContent = "Link must start with https://"; return; }
+  if (!base.endsWith("/")) base += "/";
+  const logo = $("logo").value;
+  if (logo === "upload" && !uploaded){ $("err").textContent = "Choose a logo image first."; return; }
+  const lf = lum(fg), lb = lum(bg);
+  const ratio = (Math.max(lf, lb) + 0.05) / (Math.min(lf, lb) + 0.05);
+  let w = "";
+  if (ratio < 4.5) w = "Low contrast: this QR may not scan. Use a darker dot colour or lighter background.";
+  else if (lf > lb) w = "Light dots on a dark background: some older phones can't scan this. Dark dots on light is safest.";
+  $("warn").textContent = w;
+  const start = Math.max(1, parseInt($("start").value) || 1);
+  const count = Math.min(60, Math.max(1, parseInt($("count").value) || 1));
+  document.documentElement.style.setProperty("--qr", ($("size").value || 2.5) + "cm");
+  const grid = $("grid");
+  grid.innerHTML = "";
+  for (let i = 0; i < count; i++){
+    const id = pad(start + i);
+    const url = base + "?c=" + id;
+    const c = draw(url, logo);
+    c.title = "Tap to save";
+    c.onclick = () => {
+      const a = document.createElement("a");
+      a.href = c.toDataURL("image/png");
+      a.download = "qr-" + id + ".png";
+      a.click();
+    };
+    const d = document.createElement("div");
+    d.className = "cell";
+    d.append(c);
+    d.insertAdjacentHTML("beforeend", "<b>" + id + "</b><small>" + url + "</small>");
+    grid.append(d);
+  }
+}
+
+$("logo").onchange = () => {
+  $("upRow").style.display = $("logo").value === "upload" ? "grid" : "none";
+  $("lcBox").style.display = $("logo").value === "none" ? "none" : "block";
+  if ($("logo").value !== "upload") make();
+};
+$("file").onchange = e => {
+  const f = e.target.files[0];
+  if (!f) return;
+  const fr = new FileReader();
+  fr.onload = () => {
+    const img = new Image();
+    img.onload = () => { uploaded = img; make(); };
+    img.src = fr.result;
+  };
+  fr.readAsDataURL(f);
+};
+$("go").onclick = make;
+$("reset").onclick = () => { setColor("fg", DEF_FG); setColor("bg", DEF_BG); setLogoCol(null); make(); };
+buildLogoSwatches();
+setLogoCol(null);
+buildSwatches("fgsw", FGS, "fg");
+buildSwatches("bgsw", BGS, "bg");
+setColor("fg", DEF_FG);
+setColor("bg", DEF_BG);
+$("print").onclick = () => { if (!$("grid").children.length) make(); window.print(); };
+window.addEventListener("load", make);
+</script>
+</body>
+</html>
