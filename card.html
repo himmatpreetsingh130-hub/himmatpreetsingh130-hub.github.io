@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Himmatpreet Singh</title>
+<style>
+:root{--bg:#f4f1ea;--card:#ffffff;--ink:#14213d;--mut:#5b6478;--line:#e3ddd0;--gold:#b8860b;--btn:#14213d;--btnink:#ffffff}
+@media (prefers-color-scheme:dark){:root{--bg:#0b0f17;--card:#141a26;--ink:#f2efe6;--mut:#9aa3b8;--line:#262e40;--gold:#e0b84a;--btn:#e0b84a;--btnink:#10131a}}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;display:grid;place-items:center;padding:20px;padding-top:calc(20px + env(safe-area-inset-top,0px));padding-bottom:calc(20px + env(safe-area-inset-bottom,0px))}
+.card{width:100%;max-width:380px;background:var(--card);border:1px solid var(--line);border-radius:22px;padding:28px 22px;text-align:center;box-shadow:0 10px 30px rgba(0,0,0,.08)}
+.av{width:84px;height:84px;margin:0 auto 14px;border-radius:50%;display:grid;place-items:center;font-size:30px;font-weight:800;letter-spacing:1px;color:var(--gold);border:2px solid var(--gold)}
+h1{margin:0;font-size:1.5rem}
+.role{margin:4px 0 0;color:var(--mut)}
+.loc{margin:2px 0 22px;color:var(--mut);font-size:.9rem}
+.btn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;padding:15px;margin-top:10px;border-radius:14px;border:1px solid var(--line);background:transparent;color:var(--ink);font:inherit;font-weight:600;text-decoration:none;cursor:pointer}
+.btn.main{background:var(--btn);color:var(--btnink);border-color:var(--btn);font-size:1.05rem}
+.btn:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.btn small{font-weight:400;opacity:.75}
+#note{margin:14px 0 0;font-size:.82rem;color:var(--mut);min-height:1.2em}
+</style>
+</head>
+<body>
+<main class="card">
+  <div class="av" aria-hidden="true">HS</div>
+  <h1>Himmatpreet Singh</h1>
+  <p class="role">AR &amp; 3D Creator</p>
+  <p class="loc">Patiala, India</p>
+
+  <button class="btn main" id="save" type="button">Save contact</button>
+  <a class="btn" href="tel:+918968679854">Call <small>8968679854</small></a>
+  <a class="btn" href="https://wa.me/918968679853" target="_blank" rel="noopener">WhatsApp <small>8968679853</small></a>
+  <a class="btn" href="https://www.instagram.com/ar_studio_main" target="_blank" rel="noopener">Instagram <small>@ar_studio_main</small></a>
+
+  <p id="note"></p>
+</main>
+
+<script>
+const C = {
+  first: "Himmatpreet", last: "Singh",
+  title: "AR & 3D Creator",
+  phone: "+918968679854",
+  wa: "+918968679853",
+  insta: "https://www.instagram.com/ar_studio_main"
+};
+
+function vcard(){
+  return [
+    "BEGIN:VCARD",
+    "VERSION:3.0",
+    "N:" + C.last + ";" + C.first + ";;;",
+    "FN:" + C.first + " " + C.last,
+    "TITLE:" + C.title,
+    "TEL;TYPE=CELL,VOICE:" + C.phone,
+    "TEL;TYPE=CELL:" + C.wa,
+    "URL:" + C.insta,
+    "END:VCARD"
+  ].join("\r\n");
+}
+
+document.getElementById("save").onclick = () => {
+  const blob = new Blob([vcard()], { type: "text/vcard;charset=utf-8" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "Himmatpreet-Singh.vcf";
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  document.getElementById("note").textContent = "Open the downloaded file and tap Save.";
+};
+
+if (/Instagram|FBAN|FBAV/i.test(navigator.userAgent)) {
+  document.getElementById("note").textContent = "If Save contact does not work, open this page in Chrome or Safari.";
+}
+</script>
+</body>
+</html>
