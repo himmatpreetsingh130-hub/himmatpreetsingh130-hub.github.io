@@ -3,36 +3,47 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1c1c1c">
 <title>Himmatpreet Singh</title>
 <style>
-:root{--bg:#f4f1ea;--card:#ffffff;--ink:#14213d;--mut:#5b6478;--line:#e3ddd0;--gold:#b8860b;--btn:#14213d;--btnink:#ffffff}
-@media (prefers-color-scheme:dark){:root{--bg:#0b0f17;--card:#141a26;--ink:#f2efe6;--mut:#9aa3b8;--line:#262e40;--gold:#e0b84a;--btn:#e0b84a;--btnink:#10131a}}
+:root{--bg:#1c1c1c;--ink:#efe9e1;--mut:#b9b2a8;--line:#efe9e1}
 *{box-sizing:border-box}
-html,body{height:100%}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;display:grid;place-items:center;padding:20px;padding-top:calc(20px + env(safe-area-inset-top,0px));padding-bottom:calc(20px + env(safe-area-inset-bottom,0px))}
-.card{width:100%;max-width:380px;background:var(--card);border:1px solid var(--line);border-radius:22px;padding:28px 22px;text-align:center;box-shadow:0 10px 30px rgba(0,0,0,.08)}
-.av{width:84px;height:84px;margin:0 auto 14px;border-radius:50%;display:grid;place-items:center;font-size:30px;font-weight:800;letter-spacing:1px;color:var(--gold);border:2px solid var(--gold)}
-h1{margin:0;font-size:1.5rem}
-.role{margin:4px 0 0;color:var(--mut)}
-.loc{margin:2px 0 22px;color:var(--mut);font-size:.9rem}
-.btn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;padding:15px;margin-top:10px;border-radius:14px;border:1px solid var(--line);background:transparent;color:var(--ink);font:inherit;font-weight:600;text-decoration:none;cursor:pointer}
-.btn.main{background:var(--btn);color:var(--btnink);border-color:var(--btn);font-size:1.05rem}
-.btn:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
-.btn small{font-weight:400;opacity:.75}
-#note{margin:14px 0 0;font-size:.82rem;color:var(--mut);min-height:1.2em}
+html,body{min-height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif;display:flex;justify-content:center;padding:22px 18px;padding-top:calc(22px + env(safe-area-inset-top,0px));padding-bottom:calc(22px + env(safe-area-inset-bottom,0px))}
+.frame{position:relative;width:100%;max-width:360px;border:1px solid var(--line);border-radius:180px 180px 18px 18px;padding:34px 22px 28px;text-align:center}
+.spark{position:absolute;color:var(--ink);font-size:16px;line-height:1}
+.s1{top:46px;right:34px}.s2{top:150px;left:30px;font-size:12px}
+.photo{position:relative;width:150px;height:190px;margin:0 auto 18px;border-radius:75px 75px 0 0;overflow:hidden;background:#d9d4cc;display:grid;place-items:center}
+.photo span{font:300 46px Georgia,"Times New Roman",serif;color:#1c1c1c;letter-spacing:2px}
+.photo img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+h1{margin:0;font:300 2rem/1.1 Georgia,"Times New Roman",serif;letter-spacing:.5px}
+.role{margin:8px 0 24px;color:var(--mut);font-size:.78rem;letter-spacing:.22em;text-transform:uppercase}
+.row{position:relative;padding:0 16px;margin-top:12px}
+.row::before{content:"\2726";position:absolute;left:0;top:50%;transform:translateY(-50%);font-size:11px}
+.row.r::before{left:auto;right:0}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:48px;padding:12px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--ink);font:inherit;font-size:.82rem;font-weight:600;letter-spacing:.14em;text-transform:uppercase;text-decoration:none;cursor:pointer}
+.btn.main{background:var(--ink);color:#1c1c1c}
+.btn small{font-size:.72rem;font-weight:400;letter-spacing:.04em;text-transform:none;opacity:.8}
+.btn:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+#note{margin:16px 0 0;font-size:.8rem;color:var(--mut);min-height:1.2em}
 </style>
 </head>
 <body>
-<main class="card">
-  <div class="av" aria-hidden="true">HS</div>
-  <h1>Himmatpreet Singh</h1>
-  <p class="role">AR &amp; 3D Creator</p>
-  <p class="loc">Patiala, India</p>
+<main class="frame">
+  <span class="spark s1" aria-hidden="true">&#10022;</span>
+  <span class="spark s2" aria-hidden="true">&#10022;</span>
 
-  <button class="btn main" id="save" type="button">Save contact</button>
-  <a class="btn" href="tel:+918968679854">Call <small>8968679854</small></a>
-  <a class="btn" href="https://wa.me/918968679853" target="_blank" rel="noopener">WhatsApp <small>8968679853</small></a>
-  <a class="btn" href="https://www.instagram.com/ar_studio_main" target="_blank" rel="noopener">Instagram <small>@ar_studio_main</small></a>
+  <div class="photo">
+    <span aria-hidden="true">HS</span>
+    <img src="photo.jpg" alt="" onerror="this.remove()">
+  </div>
+  <h1>Himmatpreet Singh</h1>
+  <p class="role">AR &amp; 3D Creator &middot; Patiala</p>
+
+  <div class="row"><button class="btn main" id="save" type="button">Save contact</button></div>
+  <div class="row r"><a class="btn" href="tel:+918968679854">Call <small>8968679854</small></a></div>
+  <div class="row"><a class="btn" href="https://wa.me/918968679853" target="_blank" rel="noopener">WhatsApp <small>8968679853</small></a></div>
+  <div class="row r"><a class="btn" href="https://www.instagram.com/ar_studio_main" target="_blank" rel="noopener">Instagram <small>@ar_studio_main</small></a></div>
 
   <p id="note"></p>
 </main>
@@ -77,3 +88,4 @@ if (/Instagram|FBAN|FBAV/i.test(navigator.userAgent)) {
 </script>
 </body>
 </html>
+
