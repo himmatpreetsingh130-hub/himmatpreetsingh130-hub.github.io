@@ -30,12 +30,18 @@ button.alt{background:#fff;color:#1a56db;border:1px solid #1a56db}
 .hint{font-size:.82rem;color:#5b6478;margin:4px 0 0}
 #sheets{margin:14px auto 30px;width:fit-content;zoom:var(--z,1)}
 .page{width:210mm;height:297mm;background:#fff;padding:12mm 17mm;display:grid;grid-template-columns:repeat(2,85.6mm);grid-auto-rows:54mm;gap:4mm;justify-content:center;align-content:start;margin:0 auto 10px;box-shadow:0 2px 10px rgba(0,0,0,.15)}
-.page canvas{width:85.6mm;height:54mm;display:block;cursor:pointer}
+.slot{position:relative;width:85.6mm;height:54mm}
+.slot canvas{width:100%;height:100%;display:block;cursor:pointer}
+.slot .rm{position:absolute;top:1.5mm;right:1.5mm;width:7mm;height:7mm;padding:0;border-radius:50%;background:rgba(0,0,0,.65);color:#fff;font-size:14px;line-height:1}
+.add{width:85.6mm;height:54mm;border:.5mm dashed #9aa3b8;border-radius:3mm;display:grid;place-items:center;text-align:center;color:#5b6478;font-weight:600;cursor:pointer;background:#f8f9fc}
+.add small{display:block;font-weight:400;font-size:.75rem}
+#info{font-size:.82rem;color:#b45309}
 @media print{
   body{background:#fff}
   .ui{display:none}
   #sheets{zoom:1;margin:0;width:auto}
   .page{margin:0;box-shadow:none;page-break-after:always;break-after:page}
+  .add,.rm{visibility:hidden}
 }
 </style>
 </head>
@@ -51,7 +57,7 @@ button.alt{background:#fff;color:#1a56db;border:1px solid #1a56db}
     </label>
     <div class="row">
       <label>Start no.<input id="start" type="number" min="1" value="1"></label>
-      <label>How many cards<input id="count" type="number" min="1" max="40" value="8"></label>
+      <label>How many cards<input id="count" type="number" min="0" max="40" value="8"></label>
     </div>
     <div class="checks"><label><input type="checkbox" id="shownum" checked> Show card number (001, 002...) on card</label></div>
   </div>
@@ -103,9 +109,24 @@ button.alt{background:#fff;color:#1a56db;border:1px solid #1a56db}
   </div>
 
   <div class="ctl">
+    <h2>4. Your own designs</h2>
+    <div class="btns"><button id="addown" type="button">+ Add my design(s)</button><button class="alt" id="clearown" type="button">Remove all mine</button></div>
+    <label>How to fit your image on the card
+      <select id="fit">
+        <option value="fill">Fill the card (edges may be cropped)</option>
+        <option value="whole">Keep the whole image (adds background)</option>
+      </select>
+    </label>
+    <div class="hint">Your designs are auto-resized to 85.6 x 54 mm at 300 dpi and fill the empty slots after your cards. You can also tap a dashed "+ Add design" box on the sheet.</div>
+    <div id="info"></div>
+    <input type="file" id="own" accept="image/*" multiple hidden>
+  </div>
+
+  <div class="ctl">
     <div class="btns">
       <button id="go">Make sheet</button>
       <button id="print">Print / Save PDF</button>
+      <button class="alt" id="dlsheet" type="button">Download sheet (PNG)</button>
     </div>
     <div class="row">
       <label>Download one card, no.<input id="one" type="number" min="1" value="1"></label>
@@ -122,6 +143,7 @@ const $ = id => document.getElementById(id);
 const pad = n => String(n).padStart(3, "0");
 const S = 1011 / 85.6;           // pixels per mm (300 dpi)
 let logoImg = null;
+let mine = [];   // your own designs: { img, name }
 
 const THEMES = {
   green:     { b1:"#0b6b41", b2:"#03361f", ink:"#fdf3c8", plate:"#fdf3c8", qr:"#064d2e" },
@@ -288,36 +310,124 @@ function baseUrl(){
   return b;
 }
 
+function fitDesign(img, mode){
+  const W = 1011, H = 638;
+  const c = document.createElement("canvas"); c.width = W; c.height = H;
+  const x = c.getContext("2d");
+  x.imageSmoothingEnabled = true; x.imageSmoothingQuality = "high";
+  const ir = img.width / img.height, cr = W / H;
+  if (mode === "fill"){
+    let sw, sh, sx, sy;
+    if (ir > cr){ sh = img.height; sw = sh * cr; sx = (img.width - sw) / 2; sy = 0; }
+    else { sw = img.width; sh = sw / cr; sx = 0; sy = (img.height - sh) / 2; }
+    x.drawImage(img, sx, sy, sw, sh, 0, 0, W, H);
+  } else {
+    const t = document.createElement("canvas"); t.width = t.height = 1;
+    const tx = t.getContext("2d");
+    tx.drawImage(img, 0, 0, 1, 1, 0, 0, 1, 1);
+    const p = tx.getImageData(0, 0, 1, 1).data;
+    x.fillStyle = "rgb(" + p[0] + "," + p[1] + "," + p[2] + ")";
+    x.fillRect(0, 0, W, H);
+    const k = Math.min(W / img.width, H / img.height);
+    const w = img.width * k, h = img.height * k;
+    x.drawImage(img, (W - w) / 2, (H - h) / 2, w, h);
+  }
+  return c;
+}
+
+let items = [];
+
 function make(){
   $("err").textContent = "";
   if (typeof qrcode === "undefined"){ $("err").textContent = "QR library did not load. Check internet and reload."; return; }
   const b = baseUrl();
   if (!b){ $("err").textContent = "Link must start with https://"; return; }
   const start = Math.max(1, parseInt($("start").value) || 1);
-  const count = Math.min(40, Math.max(1, parseInt($("count").value) || 1));
+  const cv = parseInt($("count").value);
+  const count = Math.min(40, Math.max(0, isNaN(cv) ? 8 : cv));
   const o = opts();
+  items = [];
+  for (let i = 0; i < count; i++){
+    const id = pad(start + i);
+    items.push({ kind: "gen", id, canvas: drawCard(id, b + "?c=" + id, o) });
+  }
+  const mode = $("fit").value, notes = [];
+  mine.forEach((d, i) => {
+    items.push({ kind: "own", idx: i, id: "design-" + (i + 1), canvas: fitDesign(d.img, mode) });
+    if (d.img.width < 900 || d.img.height < 560)
+      notes.push("Design " + (i + 1) + " is small (" + d.img.width + " x " + d.img.height + " px) and may print blurry. Use at least 1011 x 638 px.");
+  });
+  $("info").textContent = notes.join(" ");
+
   const holder = $("sheets");
   holder.innerHTML = "";
-  let page;
-  for (let i = 0; i < count; i++){
-    if (i % 8 === 0){ page = document.createElement("div"); page.className = "page"; holder.append(page); }
-    const id = pad(start + i);
-    const c = drawCard(id, b + "?c=" + id, o);
-    c.title = "Tap to download card " + id;
-    c.onclick = () => download(c, id);
-    page.append(c);
+  const pages = Math.max(1, Math.ceil(items.length / 8));
+  for (let p = 0; p < pages; p++){
+    const page = document.createElement("div"); page.className = "page";
+    for (let s = 0; s < 8; s++){
+      const it = items[p * 8 + s];
+      if (it){
+        const slot = document.createElement("div"); slot.className = "slot";
+        it.canvas.title = "Tap to download " + it.id;
+        it.canvas.onclick = () => download(it.canvas, it.id);
+        slot.append(it.canvas);
+        if (it.kind === "own"){
+          const rm = document.createElement("button");
+          rm.className = "rm"; rm.type = "button"; rm.textContent = "\u00d7"; rm.title = "Remove this design";
+          rm.onclick = () => { mine.splice(it.idx, 1); make(); };
+          slot.append(rm);
+        }
+        page.append(slot);
+      } else {
+        const t = document.createElement("div"); t.className = "add";
+        t.innerHTML = "+ Add design<small>auto-fits this slot</small>";
+        t.onclick = () => $("own").click();
+        page.append(t);
+      }
+    }
+    holder.append(page);
   }
   $("one").value = start;
-  fit();
+  fitZoom();
 }
 
+// ---- PNG with 300 dpi stored inside the file ----
+const CRC = (() => { const t = []; for (let n = 0; n < 256; n++){ let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+function crc32(u8){ let c = 0xFFFFFFFF; for (let i = 0; i < u8.length; i++) c = CRC[(c ^ u8[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+async function withDpi(blob){
+  const buf = new Uint8Array(await blob.arrayBuffer());
+  const chunk = new Uint8Array(21), dv = new DataView(chunk.buffer);
+  dv.setUint32(0, 9);
+  chunk.set([0x70, 0x48, 0x59, 0x73], 4);      // "pHYs"
+  dv.setUint32(8, 11811); dv.setUint32(12, 11811); chunk[16] = 1;   // 300 dpi
+  dv.setUint32(17, crc32(chunk.subarray(4, 17)));
+  const out = new Uint8Array(buf.length + 21);
+  out.set(buf.subarray(0, 33)); out.set(chunk, 33); out.set(buf.subarray(33), 54);
+  return new Blob([out], { type: "image/png" });
+}
+function saveBlob(blob, name){
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+}
 function download(canvas, id){
-  canvas.toBlob(blob => {
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
-    a.download = "card-" + id + ".png";
-    document.body.appendChild(a); a.click(); a.remove();
-  }, "image/png");
+  canvas.toBlob(async blob => saveBlob(await withDpi(blob), "card-" + id + ".png"), "image/png");
+}
+
+function downloadSheet(){
+  if (!items.length){ $("err").textContent = "Nothing to download yet."; return; }
+  const mm = 2480 / 210, pages = Math.ceil(items.length / 8);
+  for (let p = 0; p < pages; p++){
+    const c = document.createElement("canvas"); c.width = 2480; c.height = 3508;
+    const x = c.getContext("2d");
+    x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height);
+    for (let s = 0; s < 8; s++){
+      const it = items[p * 8 + s]; if (!it) continue;
+      const col = s % 2, row = Math.floor(s / 2);
+      x.drawImage(it.canvas, (17.4 + col * 89.6) * mm, (12 + row * 58) * mm, 85.6 * mm, 54 * mm);
+    }
+    c.toBlob(async blob => saveBlob(await withDpi(blob), "sheet-" + (p + 1) + ".png"), "image/png");
+  }
 }
 
 function downloadOne(){
@@ -329,7 +439,7 @@ function downloadOne(){
   download(drawCard(id, b + "?c=" + id, opts()), id);
 }
 
-function fit(){
+function fitZoom(){
   const w = 210 * 3.7795;
   document.documentElement.style.setProperty("--z", Math.min(1, (window.innerWidth - 20) / w));
 }
@@ -351,8 +461,27 @@ $("logo").onchange = e => {
 };
 $("go").onclick = make;
 $("dl").onclick = downloadOne;
+$("dlsheet").onclick = downloadSheet;
+$("addown").onclick = () => $("own").click();
+$("clearown").onclick = () => { mine = []; make(); };
+$("fit").onchange = make;
+$("own").onchange = e => {
+  const files = Array.from(e.target.files || []);
+  if (!files.length) return;
+  let left = files.length;
+  files.forEach(f => {
+    const fr = new FileReader();
+    fr.onload = () => {
+      const im = new Image();
+      im.onload = () => { mine.push({ img: im, name: f.name }); if (--left === 0) { $("own").value = ""; make(); } };
+      im.onerror = () => { if (--left === 0) { $("own").value = ""; make(); } };
+      im.src = fr.result;
+    };
+    fr.readAsDataURL(f);
+  });
+};
 $("print").onclick = () => { if (!$("sheets").children.length) make(); window.print(); };
-window.addEventListener("resize", fit);
+window.addEventListener("resize", fitZoom);
 window.addEventListener("load", () => { applyTheme("green"); make(); });
 </script>
 </body>
